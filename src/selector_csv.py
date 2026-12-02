@@ -23,6 +23,7 @@ class SelectorCSV(ttk.Frame):
         # Resumen de los datos cargados
         self.resumen = ttk.Label(self, text="No hay datos cargados")
         self.resumen.pack(pady=10)
+        self.crear_controles_modelo()
 
         # Tabla de visualización
         self.tabla = ttk.Treeview(self, show="headings")
@@ -37,6 +38,36 @@ class SelectorCSV(ttk.Frame):
         barra.pack(fill="x", padx=10)
 
         self.tabla.configure(xscrollcommand=barra.set)
+
+    def crear_controles_modelo(self):
+        controles = ttk.LabelFrame(self, text="Entrenamiento y predicción")
+        controles.pack(fill="x", padx=10, pady=10)
+
+        self.boton_entrenar = ttk.Button(
+            controles,
+            text="Entrenar modelo",
+            command=self.entrenar_modelo,
+        )
+        self.boton_entrenar.pack(side="left", expand=True, padx=10, pady=10)
+
+        self.boton_predecir = ttk.Button(
+            controles,
+            text="Realizar predicción",
+            command=self.predecir_modelo,
+        )
+        self.boton_predecir.pack(side="left", expand=True, padx=10, pady=10)
+
+    def entrenar_modelo(self):
+        messagebox.showinfo(
+            "Entrenamiento",
+            "Pendiente de conectar con el módulo de modelos.",
+        )
+
+    def predecir_modelo(self):
+        messagebox.showinfo(
+            "Predicción",
+            "Pendiente de conectar con el módulo de modelos.",
+        )
 
     def seleccionar_archivo(self):
         ruta = filedialog.askopenfilename(

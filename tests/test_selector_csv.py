@@ -54,3 +54,27 @@ def test_error_carga_csv(tmp_path):
     )
 
     error.assert_called_once()
+
+
+def test_entrenar_modelo():
+    selector = MagicMock()
+
+    with patch("src.selector_csv.messagebox.showinfo") as aviso:
+        SelectorCSV.entrenar_modelo(selector)
+
+    aviso.assert_called_once_with(
+        "Entrenamiento",
+        "Pendiente de conectar con el módulo de modelos.",
+    )
+
+
+def test_predecir_modelo():
+    selector = MagicMock()
+
+    with patch("src.selector_csv.messagebox.showinfo") as aviso:
+        SelectorCSV.predecir_modelo(selector)
+
+    aviso.assert_called_once_with(
+        "Predicción",
+        "Pendiente de conectar con el módulo de modelos.",
+    )
