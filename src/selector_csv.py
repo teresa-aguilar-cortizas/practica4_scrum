@@ -1,5 +1,7 @@
 import tkinter as tk
-from tkinter import ttk, filedialog
+from tkinter import ttk, filedialog, messagebox
+
+import pandas as pd
 
 
 class SelectorCSV(ttk.Frame):
@@ -18,6 +20,24 @@ class SelectorCSV(ttk.Frame):
         )
         self.boton.pack(pady=10)
 
+        # Resumen de los datos cargados
+        self.resumen = ttk.Label(self, text="No hay datos cargados")
+        self.resumen.pack(pady=10)
+
+        # Tabla de visualización
+        self.tabla = ttk.Treeview(self, show="headings")
+        self.tabla.pack(fill="both", expand=True, padx=10)
+
+        # Barra de desplazamiento horizontal
+        barra = ttk.Scrollbar(
+            self,
+            orient="horizontal",
+            command=self.tabla.xview,
+        )
+        barra.pack(fill="x", padx=10)
+
+        self.tabla.configure(xscrollcommand=barra.set)
+
     def seleccionar_archivo(self):
         ruta = filedialog.askopenfilename(
             parent=self,
@@ -27,14 +47,44 @@ class SelectorCSV(ttk.Frame):
 
         if ruta:
             self.ruta_csv.set(ruta)
+            self.mostrar_csv(ruta)
+
+    def mostrar_csv(self, ruta):
+        # Eliminar los datos anteriores
+        self.tabla.delete(*self.tabla.get_children())
+        self.tabla["columns"] = ()
+
+        try:
+            datos = pd.read_csv(ruta)
+
+            # Mostrar el número de filas y columnas
+            filas, columnas = datos.shape
+
+            self.resumen.config(text=f"Filas: {filas} | Columnas: {columnas}")
+
+            # Crear las columnas de la tabla
+            identificadores = [str(i) for i in range(columnas)]
+            self.tabla["columns"] = identificadores
+
+            for identificador, nombre in zip(identificadores, datos.columns):
+                self.tabla.heading(identificador, text=str(nombre))
+                self.tabla.column(identificador, width=120)
+
+            # Mostrar las primeras 20 filas
+            for fila in datos.head(20).itertuples(index=False, name=None):
+                self.tabla.insert("", "end", values=fila)
+
+        except Exception as error:
+            self.resumen.config(text="No se han podido cargar los datos")
+            messagebox.showerror("Error al cargar CSV", str(error))
 
 
 if __name__ == "__main__":
     ventana = tk.Tk()
     ventana.title("Sistema de Previsión de Demanda")
-    ventana.geometry("650x200")
+    ventana.geometry("850x600")
 
     selector = SelectorCSV(ventana)
-    selector.pack(pady=30)
+    selector.pack(fill="both", expand=True, pady=20)
 
     ventana.mainloop()
