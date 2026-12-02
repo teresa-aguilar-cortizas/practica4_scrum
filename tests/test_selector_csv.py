@@ -59,12 +59,11 @@ def test_error_carga_csv(tmp_path):
 def test_entrenar_modelo():
     selector = MagicMock()
 
-    with patch("src.selector_csv.messagebox.showinfo") as aviso:
-        SelectorCSV.entrenar_modelo(selector)
+    SelectorCSV.entrenar_modelo(selector)
 
-    aviso.assert_called_once_with(
-        "Entrenamiento",
-        "Pendiente de conectar con el módulo de modelos.",
+    selector.mostrar_estado_entrenamiento.assert_called_once_with(True)
+    selector.after.assert_called_once_with(
+        2000, selector.finalizar_demo_entrenamiento
     )
 
 
@@ -77,4 +76,50 @@ def test_predecir_modelo():
     aviso.assert_called_once_with(
         "Predicción",
         "Pendiente de conectar con el módulo de modelos.",
+    )
+
+
+def test_activar_estado_entrenamiento():
+    selector = MagicMock()
+
+    SelectorCSV.mostrar_estado_entrenamiento(selector, True)
+
+    selector.estado_entrenamiento.config.assert_called_once_with(
+        text="Entrenando modelo..."
+    )
+    selector.barra_progreso.start.assert_called_once_with(15)
+
+
+def test_desactivar_estado_entrenamiento():
+    selector = MagicMock()
+
+    SelectorCSV.mostrar_estado_entrenamiento(selector, False)
+
+    selector.estado_entrenamiento.config.assert_called_once_with(
+        text="Sin entrenamiento en curso"
+    )
+    selector.barra_progreso.stop.assert_called_once()
+
+
+def test_bloqueo_botones_entrenamiento():
+    selector = MagicMock()
+
+    for activo, estado in [(True, "disabled"), (False, "normal")]:
+        SelectorCSV.mostrar_estado_entrenamiento(selector, activo)
+
+        selector.boton_entrenar.config.assert_called_with(state=estado)
+        selector.boton_predecir.config.assert_called_with(state=estado)
+        selector.boton.config.assert_called_with(state=estado)
+
+
+def test_finalizar_demo_entrenamiento():
+    selector = MagicMock()
+
+    with patch("src.selector_csv.messagebox.showinfo") as aviso:
+        SelectorCSV.finalizar_demo_entrenamiento(selector)
+
+    selector.mostrar_estado_entrenamiento.assert_called_once_with(False)
+    aviso.assert_called_once_with(
+        "Demostración",
+        "Simulación finalizada. No se ha entrenado un modelo.",
     )

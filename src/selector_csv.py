@@ -56,11 +56,42 @@ class SelectorCSV(ttk.Frame):
             command=self.predecir_modelo,
         )
         self.boton_predecir.pack(side="left", expand=True, padx=10, pady=10)
+        self.estado_entrenamiento = ttk.Label(
+            self,
+            text="Sin entrenamiento en curso",
+        )
+        self.estado_entrenamiento.pack(pady=5)
+
+        self.barra_progreso = ttk.Progressbar(
+            self,
+            mode="indeterminate",
+        )
+        self.barra_progreso.pack(fill="x", padx=20, pady=5)
+
+    def mostrar_estado_entrenamiento(self, activo):
+        if activo:
+            self.estado_entrenamiento.config(text="Entrenando modelo...")
+            self.barra_progreso.start(15)
+            estado = "disabled"
+        else:
+            self.estado_entrenamiento.config(text="Sin entrenamiento en curso")
+            self.barra_progreso.stop()
+            estado = "normal"
+
+        self.boton_entrenar.config(state=estado)
+        self.boton_predecir.config(state=estado)
+        self.boton.config(state=estado)
 
     def entrenar_modelo(self):
+        self.mostrar_estado_entrenamiento(True)
+        self.after(2000, self.finalizar_demo_entrenamiento)
+
+    def finalizar_demo_entrenamiento(self):
+        self.mostrar_estado_entrenamiento(False)
+
         messagebox.showinfo(
-            "Entrenamiento",
-            "Pendiente de conectar con el módulo de modelos.",
+            "Demostración",
+            "Simulación finalizada. No se ha entrenado un modelo.",
         )
 
     def predecir_modelo(self):
