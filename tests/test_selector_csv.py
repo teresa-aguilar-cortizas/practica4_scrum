@@ -55,6 +55,7 @@ def test_error_carga_csv(tmp_path):
 
     error.assert_called_once()
 
+<<<<<<< HEAD
 def test_error_csv_vacio(tmp_path):
     archivo = tmp_path / "vacio.csv"
     archivo.write_text("", encoding="utf-8")
@@ -101,3 +102,73 @@ def test_error_csv_fechas_invalidas(tmp_path):
         text="No se han podido cargar los datos"
     )
     error.assert_called_once()
+=======
+
+def test_entrenar_modelo():
+    selector = MagicMock()
+
+    SelectorCSV.entrenar_modelo(selector)
+
+    selector.mostrar_estado_entrenamiento.assert_called_once_with(True)
+    selector.after.assert_called_once_with(
+        2000, selector.finalizar_demo_entrenamiento
+    )
+
+
+def test_predecir_modelo():
+    selector = MagicMock()
+
+    with patch("src.selector_csv.messagebox.showinfo") as aviso:
+        SelectorCSV.predecir_modelo(selector)
+
+    aviso.assert_called_once_with(
+        "Predicción",
+        "Pendiente de conectar con el módulo de modelos.",
+    )
+
+
+def test_activar_estado_entrenamiento():
+    selector = MagicMock()
+
+    SelectorCSV.mostrar_estado_entrenamiento(selector, True)
+
+    selector.estado_entrenamiento.config.assert_called_once_with(
+        text="Entrenando modelo..."
+    )
+    selector.barra_progreso.start.assert_called_once_with(15)
+
+
+def test_desactivar_estado_entrenamiento():
+    selector = MagicMock()
+
+    SelectorCSV.mostrar_estado_entrenamiento(selector, False)
+
+    selector.estado_entrenamiento.config.assert_called_once_with(
+        text="Sin entrenamiento en curso"
+    )
+    selector.barra_progreso.stop.assert_called_once()
+
+
+def test_bloqueo_botones_entrenamiento():
+    selector = MagicMock()
+
+    for activo, estado in [(True, "disabled"), (False, "normal")]:
+        SelectorCSV.mostrar_estado_entrenamiento(selector, activo)
+
+        selector.boton_entrenar.config.assert_called_with(state=estado)
+        selector.boton_predecir.config.assert_called_with(state=estado)
+        selector.boton.config.assert_called_with(state=estado)
+
+
+def test_finalizar_demo_entrenamiento():
+    selector = MagicMock()
+
+    with patch("src.selector_csv.messagebox.showinfo") as aviso:
+        SelectorCSV.finalizar_demo_entrenamiento(selector)
+
+    selector.mostrar_estado_entrenamiento.assert_called_once_with(False)
+    aviso.assert_called_once_with(
+        "Demostración",
+        "Simulación finalizada. No se ha entrenado un modelo.",
+    )
+>>>>>>> origin/develop
