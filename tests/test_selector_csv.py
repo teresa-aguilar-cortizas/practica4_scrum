@@ -55,6 +55,54 @@ def test_error_carga_csv(tmp_path):
 
     error.assert_called_once()
 
+<<<<<<< HEAD
+def test_error_csv_vacio(tmp_path):
+    archivo = tmp_path / "vacio.csv"
+    archivo.write_text("", encoding="utf-8")
+
+    selector = MagicMock()
+    selector.tabla.get_children.return_value = []
+
+    with patch("src.selector_csv.messagebox.showerror") as error:
+        SelectorCSV.mostrar_csv(selector, archivo)
+
+    selector.resumen.config.assert_called_once_with(
+        text="No se han podido cargar los datos"
+    )
+    error.assert_called_once()
+
+
+def test_error_csv_columnas_faltantes(tmp_path):
+    archivo = tmp_path / "sin_demanda.csv"
+    archivo.write_text("fecha\n2026-12-01\n", encoding="utf-8")
+
+    selector = MagicMock()
+    selector.tabla.get_children.return_value = []
+
+    with patch("src.selector_csv.messagebox.showerror") as error:
+        SelectorCSV.mostrar_csv(selector, archivo)
+
+    selector.resumen.config.assert_called_once_with(
+        text="No se han podido cargar los datos"
+    )
+    error.assert_called_once()
+
+
+def test_error_csv_fechas_invalidas(tmp_path):
+    archivo = tmp_path / "fecha_mala.csv"
+    archivo.write_text("fecha,demanda\nfecha_no_valida,25000\n", encoding="utf-8")
+
+    selector = MagicMock()
+    selector.tabla.get_children.return_value = []
+
+    with patch("src.selector_csv.messagebox.showerror") as error:
+        SelectorCSV.mostrar_csv(selector, archivo)
+
+    selector.resumen.config.assert_called_once_with(
+        text="No se han podido cargar los datos"
+    )
+    error.assert_called_once()
+=======
 
 def test_entrenar_modelo():
     selector = MagicMock()
@@ -123,3 +171,4 @@ def test_finalizar_demo_entrenamiento():
         "Demostración",
         "Simulación finalizada. No se ha entrenado un modelo.",
     )
+>>>>>>> origin/develop

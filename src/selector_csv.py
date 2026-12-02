@@ -3,6 +3,43 @@ from tkinter import ttk, filedialog, messagebox
 
 import pandas as pd
 
+from pathlib import Path
+
+COLUMNAS_OBLIGATORIAS = ("fecha", "demanda")
+
+
+def validar_csv(ruta, datos=None, columnas_obligatorias=COLUMNAS_OBLIGATORIAS):
+    ruta_path = Path(ruta)
+
+    if not ruta_path.exists():
+        raise ValueError("El archivo CSV no existe.")
+
+    if ruta_path.stat().st_size == 0:
+        raise ValueError("El archivo CSV está vacío.")
+
+    if datos is None:
+        try:
+            datos = pd.read_csv(ruta_path)
+        except pd.errors.EmptyDataError as exc:
+            raise ValueError("El archivo CSV está vacío o no tiene columnas.") from exc
+
+    if datos.empty:
+        raise ValueError("El archivo CSV no contiene filas de datos.")
+
+    columnas_faltantes = [
+        col for col in columnas_obligatorias if col not in datos.columns
+    ]
+    if columnas_faltantes:
+        raise ValueError(
+            f"Faltan columnas obligatorias: {', '.join(columnas_faltantes)}."
+        )
+
+    fechas_validas = pd.to_datetime(datos["fecha"], errors="coerce")
+    if fechas_validas.isna().any():
+        raise ValueError("La columna 'fecha' contiene fechas inválidas o vacías.")
+
+    return datos
+
 
 class SelectorCSV(ttk.Frame):
     def __init__(self, parent):
@@ -118,6 +155,7 @@ class SelectorCSV(ttk.Frame):
 
         try:
             datos = pd.read_csv(ruta)
+            validar_csv(ruta, datos)
 
             # Mostrar el número de filas y columnas
             filas, columnas = datos.shape
