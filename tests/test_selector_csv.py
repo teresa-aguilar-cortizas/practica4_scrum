@@ -1,0 +1,174 @@
+from unittest.mock import MagicMock, Mock, patch
+from src.selector_csv import SelectorCSV
+
+
+def test_seleccionar_archivo():
+    selector = Mock()
+
+    with patch(
+        "src.selector_csv.filedialog.askopenfilename", return_value="datos.csv"
+    ):
+        SelectorCSV.seleccionar_archivo(selector)
+
+    selector.ruta_csv.set.assert_called_once_with("datos.csv")
+
+
+def test_cancelar_seleccion():
+    selector = Mock()
+
+    with patch("src.selector_csv.filedialog.askopenfilename", return_value=""):
+        SelectorCSV.seleccionar_archivo(selector)
+
+    selector.ruta_csv.set.assert_not_called()
+
+
+def test_mostrar_csv(tmp_path):
+    archivo = tmp_path / "datos.csv"
+    archivo.write_text(
+        "fecha,demanda\n2026-12-01,25000\n2026-12-02,26000\n",
+        encoding="utf-8",
+    )
+
+    selector = MagicMock()
+    selector.tabla.get_children.return_value = []
+
+    SelectorCSV.mostrar_csv(selector, archivo)
+
+    selector.resumen.config.assert_called_once_with(
+        text="Filas: 2 | Columnas: 2"
+    )
+
+    assert selector.tabla.insert.call_count == 2
+    assert selector.tabla.heading.call_count == 2
+
+
+def test_error_carga_csv(tmp_path):
+    selector = MagicMock()
+    selector.tabla.get_children.return_value = []
+
+    with patch("src.selector_csv.messagebox.showerror") as error:
+        SelectorCSV.mostrar_csv(selector, tmp_path / "inexistente.csv")
+
+    selector.resumen.config.assert_called_once_with(
+        text="No se han podido cargar los datos"
+    )
+
+    error.assert_called_once()
+
+<<<<<<< HEAD
+def test_error_csv_vacio(tmp_path):
+    archivo = tmp_path / "vacio.csv"
+    archivo.write_text("", encoding="utf-8")
+
+    selector = MagicMock()
+    selector.tabla.get_children.return_value = []
+
+    with patch("src.selector_csv.messagebox.showerror") as error:
+        SelectorCSV.mostrar_csv(selector, archivo)
+
+    selector.resumen.config.assert_called_once_with(
+        text="No se han podido cargar los datos"
+    )
+    error.assert_called_once()
+
+
+def test_error_csv_columnas_faltantes(tmp_path):
+    archivo = tmp_path / "sin_demanda.csv"
+    archivo.write_text("fecha\n2026-12-01\n", encoding="utf-8")
+
+    selector = MagicMock()
+    selector.tabla.get_children.return_value = []
+
+    with patch("src.selector_csv.messagebox.showerror") as error:
+        SelectorCSV.mostrar_csv(selector, archivo)
+
+    selector.resumen.config.assert_called_once_with(
+        text="No se han podido cargar los datos"
+    )
+    error.assert_called_once()
+
+
+def test_error_csv_fechas_invalidas(tmp_path):
+    archivo = tmp_path / "fecha_mala.csv"
+    archivo.write_text("fecha,demanda\nfecha_no_valida,25000\n", encoding="utf-8")
+
+    selector = MagicMock()
+    selector.tabla.get_children.return_value = []
+
+    with patch("src.selector_csv.messagebox.showerror") as error:
+        SelectorCSV.mostrar_csv(selector, archivo)
+
+    selector.resumen.config.assert_called_once_with(
+        text="No se han podido cargar los datos"
+    )
+    error.assert_called_once()
+=======
+
+def test_entrenar_modelo():
+    selector = MagicMock()
+
+    SelectorCSV.entrenar_modelo(selector)
+
+    selector.mostrar_estado_entrenamiento.assert_called_once_with(True)
+    selector.after.assert_called_once_with(
+        2000, selector.finalizar_demo_entrenamiento
+    )
+
+
+def test_predecir_modelo():
+    selector = MagicMock()
+
+    with patch("src.selector_csv.messagebox.showinfo") as aviso:
+        SelectorCSV.predecir_modelo(selector)
+
+    aviso.assert_called_once_with(
+        "Predicción",
+        "Pendiente de conectar con el módulo de modelos.",
+    )
+
+
+def test_activar_estado_entrenamiento():
+    selector = MagicMock()
+
+    SelectorCSV.mostrar_estado_entrenamiento(selector, True)
+
+    selector.estado_entrenamiento.config.assert_called_once_with(
+        text="Entrenando modelo..."
+    )
+    selector.barra_progreso.start.assert_called_once_with(15)
+
+
+def test_desactivar_estado_entrenamiento():
+    selector = MagicMock()
+
+    SelectorCSV.mostrar_estado_entrenamiento(selector, False)
+
+    selector.estado_entrenamiento.config.assert_called_once_with(
+        text="Sin entrenamiento en curso"
+    )
+    selector.barra_progreso.stop.assert_called_once()
+
+
+def test_bloqueo_botones_entrenamiento():
+    selector = MagicMock()
+
+    for activo, estado in [(True, "disabled"), (False, "normal")]:
+        SelectorCSV.mostrar_estado_entrenamiento(selector, activo)
+
+        selector.boton_entrenar.config.assert_called_with(state=estado)
+        selector.boton_predecir.config.assert_called_with(state=estado)
+        selector.boton.config.assert_called_with(state=estado)
+
+
+def test_finalizar_demo_entrenamiento():
+    selector = MagicMock()
+
+    with patch("src.selector_csv.messagebox.showinfo") as aviso:
+        SelectorCSV.finalizar_demo_entrenamiento(selector)
+
+    selector.mostrar_estado_entrenamiento.assert_called_once_with(False)
+    aviso.assert_called_once_with(
+        "Demostración",
+        "Simulación finalizada. No se ha entrenado un modelo.",
+    )
+>>>>>>> origin/develop
