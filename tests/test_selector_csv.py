@@ -1,6 +1,11 @@
 from unittest.mock import MagicMock, Mock, patch
 from src.selector_csv import SelectorCSV
 
+import pandas as pd
+import pytest
+from src.selector_csv import leer_y_parsear_csv
+from src.selector_csv import ordenar_y_limpiar_serie
+from src.selector_csv import particionar_serie_temporal
 
 def test_seleccionar_archivo():
     selector = Mock()
@@ -55,7 +60,6 @@ def test_error_carga_csv(tmp_path):
 
     error.assert_called_once()
 
-<<<<<<< HEAD
 def test_error_csv_vacio(tmp_path):
     archivo = tmp_path / "vacio.csv"
     archivo.write_text("", encoding="utf-8")
@@ -102,7 +106,6 @@ def test_error_csv_fechas_invalidas(tmp_path):
         text="No se han podido cargar los datos"
     )
     error.assert_called_once()
-=======
 
 def test_entrenar_modelo():
     selector = MagicMock()
@@ -171,4 +174,109 @@ def test_finalizar_demo_entrenamiento():
         "Demostración",
         "Simulación finalizada. No se ha entrenado un modelo.",
     )
->>>>>>> origin/develop
+
+def test_leer_y_parsear_csv_valido(tmp_path):
+    archivo = tmp_path / "demanda.csv"
+    archivo.write_text(
+        "fecha,demanda\n2026-12-02,26000\n2026-12-01,25000\n",
+        encoding="utf-8",
+    )
+
+    df = leer_y_parsear_csv(archivo)
+
+    assert list(df.columns) == ["fecha", "demanda"]
+    assert len(df) == 2
+    assert pd.api.types.is_datetime64_any_dtype(df["fecha"])
+    assert pd.api.types.is_numeric_dtype(df["demanda"])
+    assert df.loc[0, "demanda"] == 25000
+
+
+def test_leer_y_parsear_csv_vacio_lanza_error(tmp_path):
+    archivo = tmp_path / "vacio.csv"
+    archivo.write_text("", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        leer_y_parsear_csv(archivo)
+
+
+def test_leer_y_parsear_csv_sin_columnas_lanza_error(tmp_path):
+    archivo = tmp_path / "sin_demanda.csv"
+    archivo.write_text("fecha\n2026-12-01\n", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        leer_y_parsear_csv(archivo)
+
+
+def test_ordenar_y_limpiar_serie_ordena_y_elimina_nulos():
+    df_sucio = pd.DataFrame(
+        {
+            "fecha": ["2026-12-03", "2026-12-01", "fecha_mala", "2026-12-02"],
+            "demanda": [300.0, 100.0, 150.0, None],
+        }
+    )
+
+    limpio = ordenar_y_limpiar_serie(df_sucio)
+
+    assert list(limpio["demanda"]) == [100.0, 300.0]
+    assert list(limpio["fecha"]) == [
+        pd.Timestamp("2026-12-01"),
+        pd.Timestamp("2026-12-03"),
+    ]
+    assert list(limpio.index) == [0, 1]
+
+
+def test_ordenar_y_limpiar_serie_sin_filas_validas():
+    df_invalido = pd.DataFrame(
+        {
+            "fecha": ["mala_1", "mala_2"],
+            "demanda": [None, None],
+        }
+    )
+
+    with pytest.raises(ValueError):
+        ordenar_y_limpiar_serie(df_invalido)
+
+
+def test_particionar_serie_temporal_respeta_orden_y_sin_fuga():
+    df_desordenado = pd.DataFrame(
+        {
+            "fecha": [
+                "2026-12-05",
+                "2026-12-01",
+                "2026-12-04",
+                "2026-12-02",
+                "2026-12-03",
+            ],
+            "demanda": [500.0, 100.0, 400.0, 200.0, 300.0],
+        }
+    )
+
+    train, val = particionar_serie_temporal(df_desordenado, proporcion_validacion=0.4)
+
+    assert len(train) == 3
+    assert len(val) == 2
+    assert list(train["demanda"]) == [100.0, 200.0, 300.0]
+    assert list(val["demanda"]) == [400.0, 500.0]
+    assert train["fecha"].max() <= val["fecha"].min()
+    assert list(train.index) == [0, 1, 2]
+    assert list(val.index) == [0, 1]
+
+
+@pytest.mark.parametrize("proporcion_invalida", [0.0, 1.0, -0.2, 1.5])
+def test_particionar_serie_temporal_proporcion_invalida(proporcion_invalida):
+    df = pd.DataFrame(
+        {
+            "fecha": ["2026-12-01", "2026-12-02", "2026-12-03"],
+            "demanda": [100.0, 200.0, 300.0],
+        }
+    )
+
+    with pytest.raises(ValueError):
+        particionar_serie_temporal(df, proporcion_validacion=proporcion_invalida)
+
+
+def test_particionar_serie_temporal_dataframe_vacio():
+    df_vacio = pd.DataFrame(columns=["fecha", "demanda"])
+
+    with pytest.raises(ValueError):
+        particionar_serie_temporal(df_vacio)

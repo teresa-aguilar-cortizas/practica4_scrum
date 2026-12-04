@@ -7,6 +7,31 @@ from pathlib import Path
 
 COLUMNAS_OBLIGATORIAS = ("fecha", "demanda")
 
+def leer_y_parsear_csv(ruta_csv: str | Path) -> pd.DataFrame:
+    """Lee un CSV de demanda, parsea la columna de fecha y devuelve un DataFrame limpio."""
+    ruta = Path(ruta_csv)
+    if not ruta.exists():
+        raise FileNotFoundError(f"No existe el fichero CSV: {ruta}")
+
+    df = pd.read_csv(ruta, sep=",", encoding="utf-8")
+    if df.empty:
+        raise ValueError("El fichero CSV está vacío.")
+
+    columnas_faltantes = [col for col in COLUMNAS_OBLIGATORIAS if col not in df.columns]
+    if columnas_faltantes:
+        raise ValueError(f"Faltan columnas obligatorias: {', '.join(columnas_faltantes)}")
+
+    df = df.copy()
+    df["fecha"] = pd.to_datetime(df["fecha"], errors="coerce")
+    df["demanda"] = pd.to_numeric(df["demanda"], errors="coerce")
+
+    df = df.dropna(subset=["fecha", "demanda"])
+    if df.empty:
+        raise ValueError("No hay filas válidas tras parsear fechas y demanda.")
+
+    df = df.sort_values("fecha").reset_index(drop=True)
+    return df
+
 
 def validar_csv(ruta, datos=None, columnas_obligatorias=COLUMNAS_OBLIGATORIAS):
     ruta_path = Path(ruta)
@@ -39,6 +64,58 @@ def validar_csv(ruta, datos=None, columnas_obligatorias=COLUMNAS_OBLIGATORIAS):
         raise ValueError("La columna 'fecha' contiene fechas inválidas o vacías.")
 
     return datos
+
+def ordenar_y_limpiar_serie(
+    datos: pd.DataFrame,
+    columna_fecha: str = "fecha",
+    columna_valor: str = "demanda",
+) -> pd.DataFrame:
+    """Ordena una serie por timestamp y elimina o limpia valores nulos/inválidos."""
+    if datos.empty:
+        raise ValueError("El DataFrame está vacío.")
+
+    faltantes = [
+        col for col in (columna_fecha, columna_valor) if col not in datos.columns
+    ]
+    if faltantes:
+        raise ValueError(f"Faltan columnas requeridas: {', '.join(faltantes)}.")
+
+    df = datos.copy()
+    df[columna_fecha] = pd.to_datetime(df[columna_fecha], errors="coerce")
+    df[columna_valor] = pd.to_numeric(df[columna_valor], errors="coerce")
+
+    df = df.dropna(subset=[columna_fecha, columna_valor])
+    if df.empty:
+        raise ValueError("No quedan filas válidas tras limpiar nulos o fechas inválidas.")
+
+    df = df.sort_values(columna_fecha).reset_index(drop=True)
+    return df
+
+
+def particionar_serie_temporal(
+    datos: pd.DataFrame,
+    proporcion_validacion: float = 0.2,
+    columna_fecha: str | None = "fecha",
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Divide una serie temporal en train y validación respetando el orden cronológico."""
+    if datos.empty:
+        raise ValueError("El DataFrame está vacío.")
+
+    if not (0 < proporcion_validacion < 1):
+        raise ValueError("La proporción de validación debe estar entre 0 y 1 (exclusivos).")
+
+    df = datos.copy()
+    if columna_fecha is not None and columna_fecha in df.columns:
+        df[columna_fecha] = pd.to_datetime(df[columna_fecha], errors="raise")
+        df = df.sort_values(columna_fecha).reset_index(drop=True)
+
+    n_filas = len(df)
+    indice_corte = int(n_filas * (1 - proporcion_validacion))
+    indice_corte = max(1, min(indice_corte, n_filas - 1))
+
+    train = df.iloc[:indice_corte].reset_index(drop=True)
+    val = df.iloc[indice_corte:].reset_index(drop=True)
+    return train, val
 
 
 class SelectorCSV(ttk.Frame):
