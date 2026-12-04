@@ -92,6 +92,32 @@ def ordenar_y_limpiar_serie(
     return df
 
 
+def particionar_serie_temporal(
+    datos: pd.DataFrame,
+    proporcion_validacion: float = 0.2,
+    columna_fecha: str | None = "fecha",
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Divide una serie temporal en train y validación respetando el orden cronológico."""
+    if datos.empty:
+        raise ValueError("El DataFrame está vacío.")
+
+    if not (0 < proporcion_validacion < 1):
+        raise ValueError("La proporción de validación debe estar entre 0 y 1 (exclusivos).")
+
+    df = datos.copy()
+    if columna_fecha is not None and columna_fecha in df.columns:
+        df[columna_fecha] = pd.to_datetime(df[columna_fecha], errors="raise")
+        df = df.sort_values(columna_fecha).reset_index(drop=True)
+
+    n_filas = len(df)
+    indice_corte = int(n_filas * (1 - proporcion_validacion))
+    indice_corte = max(1, min(indice_corte, n_filas - 1))
+
+    train = df.iloc[:indice_corte].reset_index(drop=True)
+    val = df.iloc[indice_corte:].reset_index(drop=True)
+    return train, val
+
+
 class SelectorCSV(ttk.Frame):
     def __init__(self, parent):
         super().__init__(parent)

@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 from src.selector_csv import leer_y_parsear_csv
 from src.selector_csv import ordenar_y_limpiar_serie
+from src.selector_csv import particionar_serie_temporal
 
 def test_seleccionar_archivo():
     selector = Mock()
@@ -234,3 +235,48 @@ def test_ordenar_y_limpiar_serie_sin_filas_validas():
 
     with pytest.raises(ValueError):
         ordenar_y_limpiar_serie(df_invalido)
+
+
+def test_particionar_serie_temporal_respeta_orden_y_sin_fuga():
+    df_desordenado = pd.DataFrame(
+        {
+            "fecha": [
+                "2026-12-05",
+                "2026-12-01",
+                "2026-12-04",
+                "2026-12-02",
+                "2026-12-03",
+            ],
+            "demanda": [500.0, 100.0, 400.0, 200.0, 300.0],
+        }
+    )
+
+    train, val = particionar_serie_temporal(df_desordenado, proporcion_validacion=0.4)
+
+    assert len(train) == 3
+    assert len(val) == 2
+    assert list(train["demanda"]) == [100.0, 200.0, 300.0]
+    assert list(val["demanda"]) == [400.0, 500.0]
+    assert train["fecha"].max() <= val["fecha"].min()
+    assert list(train.index) == [0, 1, 2]
+    assert list(val.index) == [0, 1]
+
+
+@pytest.mark.parametrize("proporcion_invalida", [0.0, 1.0, -0.2, 1.5])
+def test_particionar_serie_temporal_proporcion_invalida(proporcion_invalida):
+    df = pd.DataFrame(
+        {
+            "fecha": ["2026-12-01", "2026-12-02", "2026-12-03"],
+            "demanda": [100.0, 200.0, 300.0],
+        }
+    )
+
+    with pytest.raises(ValueError):
+        particionar_serie_temporal(df, proporcion_validacion=proporcion_invalida)
+
+
+def test_particionar_serie_temporal_dataframe_vacio():
+    df_vacio = pd.DataFrame(columns=["fecha", "demanda"])
+
+    with pytest.raises(ValueError):
+        particionar_serie_temporal(df_vacio)
