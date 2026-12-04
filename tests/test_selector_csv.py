@@ -4,6 +4,7 @@ from src.selector_csv import SelectorCSV
 import pandas as pd
 import pytest
 from src.selector_csv import leer_y_parsear_csv
+from src.selector_csv import ordenar_y_limpiar_serie
 
 def test_seleccionar_archivo():
     selector = Mock()
@@ -203,3 +204,33 @@ def test_leer_y_parsear_csv_sin_columnas_lanza_error(tmp_path):
 
     with pytest.raises(ValueError):
         leer_y_parsear_csv(archivo)
+
+
+def test_ordenar_y_limpiar_serie_ordena_y_elimina_nulos():
+    df_sucio = pd.DataFrame(
+        {
+            "fecha": ["2026-12-03", "2026-12-01", "fecha_mala", "2026-12-02"],
+            "demanda": [300.0, 100.0, 150.0, None],
+        }
+    )
+
+    limpio = ordenar_y_limpiar_serie(df_sucio)
+
+    assert list(limpio["demanda"]) == [100.0, 300.0]
+    assert list(limpio["fecha"]) == [
+        pd.Timestamp("2026-12-01"),
+        pd.Timestamp("2026-12-03"),
+    ]
+    assert list(limpio.index) == [0, 1]
+
+
+def test_ordenar_y_limpiar_serie_sin_filas_validas():
+    df_invalido = pd.DataFrame(
+        {
+            "fecha": ["mala_1", "mala_2"],
+            "demanda": [None, None],
+        }
+    )
+
+    with pytest.raises(ValueError):
+        ordenar_y_limpiar_serie(df_invalido)

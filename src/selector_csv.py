@@ -65,6 +65,32 @@ def validar_csv(ruta, datos=None, columnas_obligatorias=COLUMNAS_OBLIGATORIAS):
 
     return datos
 
+def ordenar_y_limpiar_serie(
+    datos: pd.DataFrame,
+    columna_fecha: str = "fecha",
+    columna_valor: str = "demanda",
+) -> pd.DataFrame:
+    """Ordena una serie por timestamp y elimina o limpia valores nulos/inválidos."""
+    if datos.empty:
+        raise ValueError("El DataFrame está vacío.")
+
+    faltantes = [
+        col for col in (columna_fecha, columna_valor) if col not in datos.columns
+    ]
+    if faltantes:
+        raise ValueError(f"Faltan columnas requeridas: {', '.join(faltantes)}.")
+
+    df = datos.copy()
+    df[columna_fecha] = pd.to_datetime(df[columna_fecha], errors="coerce")
+    df[columna_valor] = pd.to_numeric(df[columna_valor], errors="coerce")
+
+    df = df.dropna(subset=[columna_fecha, columna_valor])
+    if df.empty:
+        raise ValueError("No quedan filas válidas tras limpiar nulos o fechas inválidas.")
+
+    df = df.sort_values(columna_fecha).reset_index(drop=True)
+    return df
+
 
 class SelectorCSV(ttk.Frame):
     def __init__(self, parent):
