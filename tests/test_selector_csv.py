@@ -1,6 +1,9 @@
 from unittest.mock import MagicMock, Mock, patch
 from src.selector_csv import SelectorCSV
 
+import pandas as pd
+import pytest
+from src.selector_csv import leer_y_parsear_csv
 
 def test_seleccionar_archivo():
     selector = Mock()
@@ -55,7 +58,6 @@ def test_error_carga_csv(tmp_path):
 
     error.assert_called_once()
 
-<<<<<<< HEAD
 def test_error_csv_vacio(tmp_path):
     archivo = tmp_path / "vacio.csv"
     archivo.write_text("", encoding="utf-8")
@@ -102,7 +104,6 @@ def test_error_csv_fechas_invalidas(tmp_path):
         text="No se han podido cargar los datos"
     )
     error.assert_called_once()
-=======
 
 def test_entrenar_modelo():
     selector = MagicMock()
@@ -171,4 +172,34 @@ def test_finalizar_demo_entrenamiento():
         "Demostración",
         "Simulación finalizada. No se ha entrenado un modelo.",
     )
->>>>>>> origin/develop
+
+def test_leer_y_parsear_csv_valido(tmp_path):
+    archivo = tmp_path / "demanda.csv"
+    archivo.write_text(
+        "fecha,demanda\n2026-12-02,26000\n2026-12-01,25000\n",
+        encoding="utf-8",
+    )
+
+    df = leer_y_parsear_csv(archivo)
+
+    assert list(df.columns) == ["fecha", "demanda"]
+    assert len(df) == 2
+    assert pd.api.types.is_datetime64_any_dtype(df["fecha"])
+    assert pd.api.types.is_numeric_dtype(df["demanda"])
+    assert df.loc[0, "demanda"] == 25000
+
+
+def test_leer_y_parsear_csv_vacio_lanza_error(tmp_path):
+    archivo = tmp_path / "vacio.csv"
+    archivo.write_text("", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        leer_y_parsear_csv(archivo)
+
+
+def test_leer_y_parsear_csv_sin_columnas_lanza_error(tmp_path):
+    archivo = tmp_path / "sin_demanda.csv"
+    archivo.write_text("fecha\n2026-12-01\n", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        leer_y_parsear_csv(archivo)

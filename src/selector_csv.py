@@ -7,6 +7,31 @@ from pathlib import Path
 
 COLUMNAS_OBLIGATORIAS = ("fecha", "demanda")
 
+def leer_y_parsear_csv(ruta_csv: str | Path) -> pd.DataFrame:
+    """Lee un CSV de demanda, parsea la columna de fecha y devuelve un DataFrame limpio."""
+    ruta = Path(ruta_csv)
+    if not ruta.exists():
+        raise FileNotFoundError(f"No existe el fichero CSV: {ruta}")
+
+    df = pd.read_csv(ruta, sep=",", encoding="utf-8")
+    if df.empty:
+        raise ValueError("El fichero CSV está vacío.")
+
+    columnas_faltantes = [col for col in COLUMNAS_OBLIGATORIAS if col not in df.columns]
+    if columnas_faltantes:
+        raise ValueError(f"Faltan columnas obligatorias: {', '.join(columnas_faltantes)}")
+
+    df = df.copy()
+    df["fecha"] = pd.to_datetime(df["fecha"], errors="coerce")
+    df["demanda"] = pd.to_numeric(df["demanda"], errors="coerce")
+
+    df = df.dropna(subset=["fecha", "demanda"])
+    if df.empty:
+        raise ValueError("No hay filas válidas tras parsear fechas y demanda.")
+
+    df = df.sort_values("fecha").reset_index(drop=True)
+    return df
+
 
 def validar_csv(ruta, datos=None, columnas_obligatorias=COLUMNAS_OBLIGATORIAS):
     ruta_path = Path(ruta)
