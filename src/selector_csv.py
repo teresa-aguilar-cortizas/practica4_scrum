@@ -1,3 +1,6 @@
+from queue import Queue, Empty
+from threading import Thread
+from tkinter import simpledialog
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
@@ -6,6 +9,7 @@ import pandas as pd
 from pathlib import Path
 
 COLUMNAS_OBLIGATORIAS = ("fecha", "demanda")
+
 
 def leer_y_parsear_csv(ruta_csv: str | Path) -> pd.DataFrame:
     """Lee un CSV de demanda, parsea la columna de fecha y devuelve un DataFrame limpio."""
@@ -51,19 +55,16 @@ def validar_csv(ruta, datos=None, columnas_obligatorias=COLUMNAS_OBLIGATORIAS):
     if datos.empty:
         raise ValueError("El archivo CSV no contiene filas de datos.")
 
-    columnas_faltantes = [
-        col for col in columnas_obligatorias if col not in datos.columns
-    ]
+    columnas_faltantes = [col for col in columnas_obligatorias if col not in datos.columns]
     if columnas_faltantes:
-        raise ValueError(
-            f"Faltan columnas obligatorias: {', '.join(columnas_faltantes)}."
-        )
+        raise ValueError(f"Faltan columnas obligatorias: {', '.join(columnas_faltantes)}.")
 
     fechas_validas = pd.to_datetime(datos["fecha"], errors="coerce")
     if fechas_validas.isna().any():
         raise ValueError("La columna 'fecha' contiene fechas inválidas o vacías.")
 
     return datos
+
 
 def ordenar_y_limpiar_serie(
     datos: pd.DataFrame,
@@ -74,9 +75,7 @@ def ordenar_y_limpiar_serie(
     if datos.empty:
         raise ValueError("El DataFrame está vacío.")
 
-    faltantes = [
-        col for col in (columna_fecha, columna_valor) if col not in datos.columns
-    ]
+    faltantes = [col for col in (columna_fecha, columna_valor) if col not in datos.columns]
     if faltantes:
         raise ValueError(f"Faltan columnas requeridas: {', '.join(faltantes)}.")
 
@@ -121,6 +120,9 @@ def particionar_serie_temporal(
 class SelectorCSV(ttk.Frame):
     def __init__(self, parent):
         super().__init__(parent)
+        self.datos = None
+        self.modelo = None
+        self.datos_validacion = None
 
         self.ruta_csv = tk.StringVar(value="Ningún archivo seleccionado")
 
@@ -197,22 +199,107 @@ class SelectorCSV(ttk.Frame):
         self.boton.config(state=estado)
 
     def entrenar_modelo(self):
-        self.mostrar_estado_entrenamiento(True)
-        self.after(2000, self.finalizar_demo_entrenamiento)
+        if self.datos is None:
+            messagebox.showwarning(
+                "Entrenamiento",
+                "Primero debes cargar un archivo CSV.",
+            )
+            return
 
-    def finalizar_demo_entrenamiento(self):
+        self.modelo = None
+        self.datos_validacion = None
+        self.mostrar_estado_entrenamiento(True)
+
+        resultados = Queue()
+
+        hilo = Thread(
+            target=self.ejecutar_entrenamiento,
+            args=(self.datos.copy(), resultados),
+            daemon=True,
+        )
+        hilo.start()
+
+        self.after(50, self.comprobar_entrenamiento, resultados)
+
+    def ejecutar_entrenamiento(self, datos, resultados):
+        try:
+            from src.modelo_base import ModeloBaseSerie
+
+            datos = ordenar_y_limpiar_serie(datos)
+
+            if len(datos) < 2:
+                raise ValueError("Se necesitan al menos dos registros válidos.")
+
+            train, val = particionar_serie_temporal(datos)
+
+            modelo = ModeloBaseSerie()
+            modelo.entrenar(train["demanda"])
+
+            resultados.put((modelo, val, None))
+
+        except Exception as error:
+            resultados.put((None, None, error))
+
+    def comprobar_entrenamiento(self, resultados):
+        try:
+            modelo, val, error = resultados.get_nowait()
+        except Empty:
+            self.after(50, self.comprobar_entrenamiento, resultados)
+            return
+
         self.mostrar_estado_entrenamiento(False)
 
+        if error is not None:
+            messagebox.showerror("Error de entrenamiento", str(error))
+            return
+
+        self.modelo = modelo
+        self.datos_validacion = val
+
         messagebox.showinfo(
-            "Demostración",
-            "Simulación finalizada. No se ha entrenado un modelo.",
+            "Entrenamiento",
+            "Modelo entrenado correctamente.",
         )
 
     def predecir_modelo(self):
-        messagebox.showinfo(
+        if self.modelo is None:
+            messagebox.showwarning(
+                "Predicción",
+                "Primero debes entrenar el modelo.",
+            )
+            return
+
+        horizonte = simpledialog.askinteger(
             "Predicción",
-            "Pendiente de conectar con el módulo de modelos.",
+            "Número de pasos futuros:",
+            parent=self,
+            minvalue=1,
+            maxvalue=100,
+            initialvalue=5,
         )
+
+        if horizonte is None:
+            return
+
+        try:
+            from src.modelo_base import (
+                generar_predicciones_validacion_y_horizonte,
+            )
+
+            resultados = generar_predicciones_validacion_y_horizonte(
+                self.modelo,
+                self.datos_validacion,
+                horizonte,
+            )
+
+            predicciones = resultados["horizonte"]
+
+            texto = "\n".join(f"Paso {i + 1}: {valor:.2f}" for i, valor in enumerate(predicciones))
+
+            messagebox.showinfo("Predicciones", texto)
+
+        except Exception as error:
+            messagebox.showerror("Error de predicción", str(error))
 
     def seleccionar_archivo(self):
         ruta = filedialog.askopenfilename(
@@ -227,12 +314,17 @@ class SelectorCSV(ttk.Frame):
 
     def mostrar_csv(self, ruta):
         # Eliminar los datos anteriores
+        self.datos = None
+        self.modelo = None
+        self.datos_validacion = None
+
         self.tabla.delete(*self.tabla.get_children())
         self.tabla["columns"] = ()
 
         try:
             datos = pd.read_csv(ruta)
             validar_csv(ruta, datos)
+            self.datos = datos
 
             # Mostrar el número de filas y columnas
             filas, columnas = datos.shape
