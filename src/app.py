@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from src.visualizador_tab import VisualizadorTab
+from src.selector_csv import SelectorCSV
 
 
 class AplicacionPrevision(tk.Tk):
@@ -21,3 +22,6 @@ class AplicacionPrevision(tk.Tk):
 
         tab_visualizador = VisualizadorTab(notebook)
         notebook.add(tab_visualizador, text="Visualizador de demanda")
+
+        tab_modelo = SelectorCSV(notebook)
+        notebook.add(tab_modelo, text="Entrenamiento y predicción")
