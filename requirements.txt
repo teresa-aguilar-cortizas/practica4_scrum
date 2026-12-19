@@ -7,3 +7,6 @@ joblib
 pytest
 black
 flake8
+
+joblib
+matplotlib
