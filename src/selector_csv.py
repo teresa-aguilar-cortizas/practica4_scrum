@@ -90,32 +90,67 @@ def ordenar_y_limpiar_serie(
     df = df.sort_values(columna_fecha).reset_index(drop=True)
     return df
 
-
 def particionar_serie_temporal(
     datos: pd.DataFrame,
     proporcion_validacion: float = 0.2,
     columna_fecha: str | None = "fecha",
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Divide una serie temporal en train y validación respetando el orden cronológico."""
+    """Divide la serie en entrenamiento y test respetando el orden temporal."""
     if datos.empty:
         raise ValueError("El DataFrame está vacío.")
 
-    if not (0 < proporcion_validacion < 1):
-        raise ValueError("La proporción de validación debe estar entre 0 y 1 (exclusivos).")
+    if len(datos) < 2:
+        raise ValueError(
+            "Se necesitan al menos dos registros para train y test."
+        )
 
+    # Comprobar las columnas necesarias para el modelo
+    columnas_requeridas = ["demanda"]
+
+    if columna_fecha is not None:
+        columnas_requeridas.append(columna_fecha)
+
+    for columna in columnas_requeridas:
+        if list(datos.columns).count(columna) != 1:
+            raise ValueError(
+                f"Debe existir exactamente una columna '{columna}'."
+            )
+
+    # Validar la proporción de la partición
+    if not (0 < proporcion_validacion < 1):
+        raise ValueError(
+            "La proporción de validación debe estar entre 0 y 1 (exclusivos)."
+        )
+
+    # Garantizar el orden cronológico
     df = datos.copy()
-    if columna_fecha is not None and columna_fecha in df.columns:
-        df[columna_fecha] = pd.to_datetime(df[columna_fecha], errors="raise")
+
+    if columna_fecha is not None:
+        df[columna_fecha] = pd.to_datetime(
+            df[columna_fecha], errors="raise"
+        )
+
+        if df[columna_fecha].isna().any():
+            raise ValueError("La columna temporal contiene fechas vacías.")
+
         df = df.sort_values(columna_fecha).reset_index(drop=True)
 
+    # Dividir los datos garantizando que ambos conjuntos tengan registros
     n_filas = len(df)
     indice_corte = int(n_filas * (1 - proporcion_validacion))
     indice_corte = max(1, min(indice_corte, n_filas - 1))
 
     train = df.iloc[:indice_corte].reset_index(drop=True)
     val = df.iloc[indice_corte:].reset_index(drop=True)
-    return train, val
 
+    # Evitar el solapamiento temporal entre entrenamiento y test
+    if columna_fecha is not None:
+        if train[columna_fecha].max() >= val[columna_fecha].min():
+            raise ValueError(
+                "Train y test no pueden compartir el mismo instante temporal."
+            )
+
+    return train, val
 
 class SelectorCSV(ttk.Frame):
     def __init__(self, parent):
