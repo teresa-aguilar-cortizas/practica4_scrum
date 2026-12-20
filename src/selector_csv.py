@@ -158,6 +158,7 @@ class SelectorCSV(ttk.Frame):
         self.datos = None
         self.modelo = None
         self.datos_validacion = None
+        self.metadatos_modelo = {}
 
         self.ruta_csv = tk.StringVar(value="Ningún archivo seleccionado")
 
@@ -207,6 +208,14 @@ class SelectorCSV(ttk.Frame):
             command=self.predecir_modelo,
         )
         self.boton_predecir.pack(side="left", expand=True, padx=10, pady=10)
+        self.boton_cargar_modelo = ttk.Button(
+            controles,
+            text="Cargar modelo",
+            command=self.seleccionar_modelo,
+        )
+        self.boton_cargar_modelo.pack(
+            side="left", expand=True, padx=10, pady=10
+        )
         self.estado_entrenamiento = ttk.Label(
             self,
             text="Sin entrenamiento en curso",
@@ -232,6 +241,7 @@ class SelectorCSV(ttk.Frame):
         self.boton_entrenar.config(state=estado)
         self.boton_predecir.config(state=estado)
         self.boton.config(state=estado)
+        self.boton_cargar_modelo.config(state=estado)
 
     def entrenar_modelo(self):
         if self.datos is None:
@@ -335,6 +345,50 @@ class SelectorCSV(ttk.Frame):
 
         except Exception as error:
             messagebox.showerror("Error de predicción", str(error))
+
+    def seleccionar_modelo(self):
+        """Permite seleccionar y cargar un modelo guardado en disco."""
+        ruta = filedialog.askopenfilename(
+            parent=self,
+            title="Seleccionar archivo de modelo",
+            filetypes=[
+                ("Modelos predictivos", "*.joblib *.pkl"),
+            ],
+        )
+
+        # Si el usuario cancela, no se modifica el modelo actual
+        if not ruta:
+            return
+
+        try:
+            from src.modelos_io import cargar_modelo
+
+            modelo, metadatos = cargar_modelo(ruta)
+
+            if not callable(getattr(modelo, "predecir", None)):
+                raise ValueError("El archivo no contiene un modelo compatible.")
+
+            if not isinstance(metadatos, dict):
+                raise ValueError("Los metadatos del modelo no son válidos.")
+
+            self.modelo = modelo
+            self.metadatos_modelo = metadatos
+            self.datos_validacion = None
+
+            messagebox.showinfo(
+                "Carga de modelo",
+                f"Modelo cargado correctamente:\n{Path(ruta).name}",
+                parent=self,
+            )
+
+        except Exception as error:
+            messagebox.showerror(
+                "Error al cargar modelo",
+                f"No se ha podido cargar el modelo.\n"
+                f"Comprueba que el archivo sea válido.\n\n"
+                f"Detalle del error: {error}",
+                parent=self,
+            )
 
     def seleccionar_archivo(self):
         ruta = filedialog.askopenfilename(
