@@ -123,3 +123,53 @@ def inferir_desde_modelo_cargado(
     if pred.size == 0 or not np.isfinite(pred).all():
         raise ValueError("Las predicciones deben ser no vacías y contener valores finitos.")
     return pred
+
+def _extraer_serie_demanda(
+    datos: pd.DataFrame | pd.Series | np.ndarray | list[float],
+    nombre: str,
+) -> np.ndarray:
+    """Extrae y valida una serie numérica finita desde DataFrame, Serie, array o lista."""
+    if isinstance(datos, pd.DataFrame):
+        if "demanda" not in datos.columns:
+            raise ValueError(f"El DataFrame de {nombre} debe contener la columna 'demanda'.")
+        valores = np.asarray(datos["demanda"], dtype=float)
+    else:
+        valores = np.asarray(datos, dtype=float)
+
+    if valores.size == 0 or not np.isfinite(valores).all():
+        raise ValueError(f"La serie de {nombre} debe ser no vacía y tener valores finitos.")
+    return valores
+
+
+def entrenar_y_evaluar_en_test(
+    serie_train: pd.DataFrame | pd.Series | np.ndarray | list[float],
+    serie_test: pd.DataFrame | pd.Series | np.ndarray | list[float],
+    *,
+    metodo: str = "ultimo",
+    ventana: int = 3,
+    horizonte: int | None = None,
+) -> dict[str, object]:
+    """Tarea #102: entrena exclusivamente en train y calcula métricas sobre test."""
+    from src.metricas import calcular_metricas
+
+    valores_train = _extraer_serie_demanda(serie_train, "entrenamiento")
+    valores_test = _extraer_serie_demanda(serie_test, "test")
+
+    modelo = ModeloBaseSerie(metodo=metodo, ventana=ventana)
+    modelo.entrenar(valores_train)
+
+    pred_test = np.asarray(modelo.predecir(len(valores_test)), dtype=float)
+    metricas_test = calcular_metricas(valores_test, pred_test)
+
+    resultado: dict[str, object] = {
+        "modelo": modelo,
+        "predicciones_test": pred_test,
+        "metricas": metricas_test,
+    }
+
+    if horizonte is not None:
+        if horizonte < 1:
+            raise ValueError("El horizonte debe ser mayor o igual a 1.")
+        resultado["predicciones_horizonte"] = np.asarray(modelo.predecir(horizonte), dtype=float)
+
+    return resultado
