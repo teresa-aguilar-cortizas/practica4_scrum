@@ -216,6 +216,14 @@ class SelectorCSV(ttk.Frame):
         self.boton_cargar_modelo.pack(
             side="left", expand=True, padx=10, pady=10
         )
+        self.boton_informacion = ttk.Button(
+            controles,
+            text="Información del modelo",
+            command=self.mostrar_informacion_modelo,
+        )
+        self.boton_informacion.pack(
+            side="left", expand=True, padx=10, pady=10
+        )
         self.estado_entrenamiento = ttk.Label(
             self,
             text="Sin entrenamiento en curso",
@@ -254,6 +262,7 @@ class SelectorCSV(ttk.Frame):
         self.modelo = None
         self.datos_validacion = None
         self.mostrar_estado_entrenamiento(True)
+        self.metadatos_modelo = {}
 
         resultados = Queue()
 
@@ -304,6 +313,62 @@ class SelectorCSV(ttk.Frame):
         messagebox.showinfo(
             "Entrenamiento",
             "Modelo entrenado correctamente.",
+        )
+
+    def mostrar_informacion_modelo(self):
+        """Muestra la descripción, hiperparámetros y evaluación del modelo."""
+        if self.modelo is None:
+            messagebox.showwarning(
+                "Información del modelo",
+                "Primero debes entrenar o cargar un modelo.",
+                parent=self,
+            )
+            return
+
+        metodo = getattr(self.modelo, "metodo", "No disponible")
+        ventana = getattr(self.modelo, "ventana", "No disponible")
+
+        descripciones = {
+            "ultimo": "Predice utilizando el último valor observado.",
+            "media_movil": "Predice mediante la media de los últimos valores.",
+        }
+
+        descripcion = self.metadatos_modelo.get(
+            "descripcion",
+            descripciones.get(metodo, type(self.modelo).__name__),
+        )
+
+        mae = "No disponible"
+
+        if self.datos_validacion is not None:
+            try:
+                from src.metricas import calcular_mae
+
+                reales = self.datos_validacion["demanda"]
+                predicciones = self.modelo.predecir(len(reales))
+                mae = f"{calcular_mae(reales, predicciones):.4f}"
+            except Exception:
+                mae = "No se ha podido calcular"
+
+        else:
+            metricas = self.metadatos_modelo.get("metricas", {})
+            if isinstance(metricas, dict):
+                mae = metricas.get("MAE", "No disponible")
+
+        texto = (
+            f"Modelo: {type(self.modelo).__name__}\n\n"
+            f"Descripción: {descripcion}\n\n"
+            f"Hiperparámetros:\n"
+            f"  Método: {metodo}\n"
+            f"  Ventana: {ventana}\n\n"
+            f"Métrica de evaluación:\n"
+            f"  MAE: {mae}"
+        )
+
+        messagebox.showinfo(
+            "Información del modelo",
+            texto,
+            parent=self,
         )
 
     def predecir_modelo(self):
@@ -406,6 +471,7 @@ class SelectorCSV(ttk.Frame):
         self.datos = None
         self.modelo = None
         self.datos_validacion = None
+        self.metadatos_modelo = {}
 
         self.tabla.delete(*self.tabla.get_children())
         self.tabla["columns"] = ()
