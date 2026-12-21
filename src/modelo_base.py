@@ -75,4 +75,51 @@ class ModeloBaseSerie:
         if pasos < 1:
             raise ValueError("El número de pasos a predecir debe ser mayor o igual a 1.")
         return np.full(pasos, self.valor_prediccion, dtype=float)
-    
+
+def _extraer_modelo_inferencia(modelo_cargado: object) -> object:
+    if modelo_cargado is None:
+        raise ValueError("El modelo cargado no puede ser None.")
+
+    if isinstance(modelo_cargado, dict):
+        for clave in ("modelo", "model", "estimator"):
+            if clave in modelo_cargado and modelo_cargado[clave] is not None:
+                return modelo_cargado[clave]
+        raise ValueError("El diccionario del modelo no contiene una clave válida ('modelo' o 'model').")
+
+    return modelo_cargado
+
+
+def inferir_desde_modelo_cargado(
+    modelo_cargado: object,
+    *,
+    pasos: int | None = None,
+    X: pd.DataFrame | np.ndarray | None = None,
+    serie_validacion: pd.Series | np.ndarray | list[float] | None = None,
+    horizonte: int | None = None,
+    columna_fecha: str = "fecha",
+    frecuencia: str | None = None,
+    ultima_fecha: pd.Timestamp | str | None = None,
+) -> np.ndarray | dict[str, np.ndarray | pd.DataFrame]:
+    """Tarea #101: conecta un modelo cargado (.pkl) al flujo de inferencia existente."""
+    modelo = _extraer_modelo_inferencia(modelo_cargado)
+
+    if serie_validacion is not None and horizonte is not None:
+        return generar_predicciones_validacion_y_horizonte(
+            modelo=modelo,
+            serie_validacion=serie_validacion,
+            horizonte=horizonte,
+            columna_fecha=columna_fecha,
+            frecuencia=frecuencia,
+            ultima_fecha=ultima_fecha,
+        )
+
+    if pasos is not None and hasattr(modelo, "predecir"):
+        pred = np.asarray(modelo.predecir(pasos), dtype=float)
+    elif X is not None and hasattr(modelo, "predict"):
+        pred = np.asarray(modelo.predict(X), dtype=float).reshape(-1)
+    else:
+        raise TypeError("El modelo cargado no es compatible con los parámetros de inferencia indicados.")
+
+    if pred.size == 0 or not np.isfinite(pred).all():
+        raise ValueError("Las predicciones deben ser no vacías y contener valores finitos.")
+    return pred
