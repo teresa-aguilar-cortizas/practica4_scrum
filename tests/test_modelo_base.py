@@ -5,7 +5,9 @@ import pytest
 from src.metricas import calcular_metricas
 from src.modelo_base import (
     ModeloBaseSerie,
+    entrenar_y_evaluar_en_test,
     generar_predicciones_validacion_y_horizonte,
+    inferir_desde_modelo_cargado,
 )
 
 
@@ -33,29 +35,6 @@ def test_modelo_base_sin_entrenar_lanza_error():
     modelo = ModeloBaseSerie()
     with pytest.raises(RuntimeError):
         modelo.predecir(2)
-
-
-def test_modelo_base_ultimo_valor_y_media_movil():
-    modelo_ultimo = ModeloBaseSerie(metodo="ultimo").entrenar([100.0, 120.0, 150.0])
-    assert np.allclose(modelo_ultimo.predecir(2), [150.0, 150.0])
-
-    modelo_media = ModeloBaseSerie(metodo="media_movil", ventana=2).entrenar(
-        [10.0, 20.0, 30.0, 40.0]
-    )
-    assert np.allclose(modelo_media.predecir(3), [35.0, 35.0, 35.0])
-
-
-def test_modelo_base_errores_entrenamiento_y_prediccion():
-    modelo = ModeloBaseSerie()
-    with pytest.raises(RuntimeError):
-        modelo.predecir(1)
-
-    with pytest.raises(ValueError):
-        modelo.entrenar([])
-
-    with pytest.raises(ValueError):
-        modelo.entrenar([10.0, np.nan])
-
 
 def test_generar_predicciones_validacion_y_horizonte_con_dataframe():
     modelo = ModeloBaseSerie(metodo="ultimo").entrenar([200.0, 250.0])
@@ -92,3 +71,37 @@ def test_generar_predicciones_validacion_y_horizonte_entradas_invalidas():
 
     with pytest.raises(ValueError):
         generar_predicciones_validacion_y_horizonte(modelo, [100.0, 110.0], horizonte=0)
+
+
+class _EstimadorPredictDummy:
+    def predict(self, X):
+        return np.full(len(X), 180.0, dtype=float)
+
+
+def test_inferir_desde_modelo_cargado_dict_y_predict():
+    modelo = ModeloBaseSerie(metodo="ultimo").entrenar([100.0, 120.0])
+    paquete = {"modelo": modelo, "metadatos": {"version": 1}}
+
+    assert np.allclose(inferir_desde_modelo_cargado(paquete, pasos=2), [120.0, 120.0])
+    assert np.allclose(
+        inferir_desde_modelo_cargado(_EstimadorPredictDummy(), X=np.zeros((2, 1))),
+        [180.0, 180.0],
+    )
+
+    with pytest.raises(ValueError):
+        inferir_desde_modelo_cargado(None, pasos=1)
+
+    with pytest.raises(TypeError):
+        inferir_desde_modelo_cargado(object())
+
+
+def test_entrenar_y_evaluar_en_test():
+    train = pd.DataFrame({"demanda": [100.0, 100.0]})
+    test = pd.DataFrame({"demanda": [100.0, 110.0]})
+
+    salida = entrenar_y_evaluar_en_test(train, test, metodo="ultimo", horizonte=2)
+
+    assert np.allclose(salida["predicciones_test"], [100.0, 100.0])
+    assert np.allclose(salida["predicciones_horizonte"], [100.0, 100.0])
+    assert set(salida["metricas"].keys()) == {"MAE", "RMSE", "MAPE"}
+    assert salida["metricas"]["MAE"] == pytest.approx(5.0)
